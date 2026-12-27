@@ -75,6 +75,22 @@ Bước 8 giữ nguyên mô hình bước 5 và ngưỡng 0,28, chỉ thử yêu
 
 Các quy tắc xác nhận **không cải thiện** được kết quả, nên vẫn giữ cách báo ngay. Nhiều đợt lỗi chỉ dài 1–2 dòng (khoảng 1–2 giây), nên khi quy tắc kịp xác nhận thì lỗi thường đã hết. Trên tập test, báo ngay bắt được 39/51 đợt lỗi, có 8 đợt báo nhầm (19,2 đợt mỗi giờ) và độ trễ trung bình 0,3 giây. Số đợt mỗi giờ chỉ là ước lượng thô vì mỗi tập chỉ dài 20–25 phút, và tập test đã được dùng ở bước 5 nên đây không phải là lần kiểm tra độc lập.
 
+### Phân tích bổ sung: đường cong học
+
+Bước 9 giữ Random Forest và bộ đặc trưng của bước 5, lần lượt học với 20% đến 100% số dòng của tập train, lấy các dòng gần validation nhất và không cắt ngang đợt lỗi. Điểm là AP trên validation, trung bình 5 seed. Tập test không được dùng.
+
+| Phần train được dùng | Số dòng | Dòng lỗi | Đợt lỗi | AP trung bình | Khoảng 95% của AP |
+|---|---|---|---|---|---|
+| 20% | 941 | 63 | 23 | 0,487 | 0,405–0,605 |
+| 40% | 1.883 | 100 | 34 | 0,569 | 0,464–0,701 |
+| 60% | 2.824 | 161 | 57 | 0,609 | 0,515–0,719 |
+| 80% | 3.766 | 225 | 74 | 0,631 | 0,546–0,730 |
+| 100% | 4.707 | 305 | 87 | **0,643** | 0,556–0,745 |
+
+![Đường cong học của Random Forest](images/09_duong_cong_hoc.png)
+
+AP tăng ở mọi mức nhưng chậm dần: từ 80% lên 100% chỉ thêm 0,012 (khoảng 95%: 0,001–0,026). Kết quả gợi ý rằng thêm dữ liệu cùng loại có thể còn giúp ích ít nhiều, nhưng cần kiểm chứng trên dữ liệu mới. Validation chỉ có 43 đợt lỗi nên khoảng 95% khá rộng. Các mức lớn hơn cũng có thêm dữ liệu cũ hơn, gồm cả phiên 1, nên không tách được phần tăng là do nhiều dữ liệu hơn hay do dữ liệu đa dạng hơn.
+
 ### Hạn chế
 
 - **Báo nhầm còn nhiều:** 59 trong 120 dòng cảnh báo của Random Forest trên tập test là sai, nên chưa phù hợp để dùng trong thực tế.
@@ -114,6 +130,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe src\06_tinh_chinh.py
 .\.venv\Scripts\python.exe src\07_tach_loi.py
 .\.venv\Scripts\python.exe src\08_giam_bao_nham.py
+.\.venv\Scripts\python.exe src\09_duong_cong_hoc.py
 ```
 
 Muốn vẽ lại hình của bước 5 mà không chấm lại test, thêm `--chi-ve` vào cuối lệnh.
@@ -130,6 +147,7 @@ Bước 6 mất khoảng 5–10 phút tùy máy. Muốn chỉ chạy lại phầ
 | 6. Tinh chỉnh (bổ sung) | `src/06_tinh_chinh.py` | `results/06_*.csv` | Xong |
 | 7. Tách hai loại lỗi (bổ sung) | `src/07_tach_loi.py` | `results/07_*.csv` | Xong |
 | 8. Giảm báo nhầm (bổ sung) | `src/08_giam_bao_nham.py` | `results/08_*.csv` | Xong |
+| 9. Đường cong học (bổ sung) | `src/09_duong_cong_hoc.py` | `results/09_*.csv`, `images/09_duong_cong_hoc.png` | Xong |
 
 ## Hai ứng dụng
 
