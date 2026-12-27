@@ -1,0 +1,4 @@
+﻿Mô hình,Bộ đặc trưng,Ngưỡng,F1 validation,F1,Precision,Recall,Bắt đúng lỗi,Báo nhầm,Bỏ sót lỗi,Đúng bình thường,Số dòng dừng bảo vệ,Bắt đúng dừng bảo vệ,Recall dừng bảo vệ,Số dòng mất kẹp,Bắt đúng mất kẹp,Recall mất kẹp,Số đợt lỗi,Số đợt bắt được,Tỉ lệ đợt bắt được,F1 cận dưới 95%,F1 cận trên 95%
+Random Forest,Có nhiệt độ,0.28,0.684,0.5596,0.5083,0.6224,61,59,37,1314,69,48,0.6957,29,13,0.4483,51,39,0.7647,0.4848,0.6289
+Logistic Regression,Có nhiệt độ,0.69,0.3114,0.2201,0.1591,0.3571,35,185,63,1188,69,29,0.4203,29,6,0.2069,51,24,0.4706,0.1565,0.2831
+Luôn đoán bình thường,-,,0.0,0.0,0.0,0.0,0,0,98,1373,69,0,0.0,29,0,0.0,51,0,0.0,,

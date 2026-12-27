@@ -1,0 +1,70 @@
+﻿Đặc trưng,Nhóm,Bộ có nhiệt độ,Bộ không nhiệt độ
+Current_J0,1. Cảm biến gốc,1,1
+Current_J1,1. Cảm biến gốc,1,1
+Current_J2,1. Cảm biến gốc,1,1
+Current_J3,1. Cảm biến gốc,1,1
+Current_J4,1. Cảm biến gốc,1,1
+Current_J5,1. Cảm biến gốc,1,1
+Tool_current,1. Cảm biến gốc,1,1
+Temperature_J0,1. Cảm biến gốc,1,0
+Temperature_J1,1. Cảm biến gốc,1,0
+Temperature_J2,1. Cảm biến gốc,1,0
+Temperature_J3,1. Cảm biến gốc,1,0
+Temperature_J4,1. Cảm biến gốc,1,0
+Temperature_J5,1. Cảm biến gốc,1,0
+Speed_J0,1. Cảm biến gốc,1,1
+Speed_J1,1. Cảm biến gốc,1,1
+Speed_J2,1. Cảm biến gốc,1,1
+Speed_J3,1. Cảm biến gốc,1,1
+Speed_J4,1. Cảm biến gốc,1,1
+Speed_J5,1. Cảm biến gốc,1,1
+Current_J0_abs,2. Trị tuyệt đối,1,1
+Current_J1_abs,2. Trị tuyệt đối,1,1
+Current_J2_abs,2. Trị tuyệt đối,1,1
+Current_J3_abs,2. Trị tuyệt đối,1,1
+Current_J4_abs,2. Trị tuyệt đối,1,1
+Current_J5_abs,2. Trị tuyệt đối,1,1
+Speed_J0_abs,2. Trị tuyệt đối,1,1
+Speed_J1_abs,2. Trị tuyệt đối,1,1
+Speed_J2_abs,2. Trị tuyệt đối,1,1
+Speed_J3_abs,2. Trị tuyệt đối,1,1
+Speed_J4_abs,2. Trị tuyệt đối,1,1
+Speed_J5_abs,2. Trị tuyệt đối,1,1
+Current_J0_tb5,3. Trung bình 5 dòng,1,1
+Current_J1_tb5,3. Trung bình 5 dòng,1,1
+Current_J2_tb5,3. Trung bình 5 dòng,1,1
+Current_J3_tb5,3. Trung bình 5 dòng,1,1
+Current_J4_tb5,3. Trung bình 5 dòng,1,1
+Current_J5_tb5,3. Trung bình 5 dòng,1,1
+Tool_current_tb5,3. Trung bình 5 dòng,1,1
+Temperature_J0_tb5,3. Trung bình 5 dòng,1,0
+Temperature_J1_tb5,3. Trung bình 5 dòng,1,0
+Temperature_J2_tb5,3. Trung bình 5 dòng,1,0
+Temperature_J3_tb5,3. Trung bình 5 dòng,1,0
+Temperature_J4_tb5,3. Trung bình 5 dòng,1,0
+Temperature_J5_tb5,3. Trung bình 5 dòng,1,0
+Speed_J0_tb5,3. Trung bình 5 dòng,1,1
+Speed_J1_tb5,3. Trung bình 5 dòng,1,1
+Speed_J2_tb5,3. Trung bình 5 dòng,1,1
+Speed_J3_tb5,3. Trung bình 5 dòng,1,1
+Speed_J4_tb5,3. Trung bình 5 dòng,1,1
+Speed_J5_tb5,3. Trung bình 5 dòng,1,1
+Current_J0_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Current_J1_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Current_J2_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Current_J3_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Current_J4_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Current_J5_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Tool_current_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Temperature_J0_dlc5,4. Độ lệch chuẩn 5 dòng,1,0
+Temperature_J1_dlc5,4. Độ lệch chuẩn 5 dòng,1,0
+Temperature_J2_dlc5,4. Độ lệch chuẩn 5 dòng,1,0
+Temperature_J3_dlc5,4. Độ lệch chuẩn 5 dòng,1,0
+Temperature_J4_dlc5,4. Độ lệch chuẩn 5 dòng,1,0
+Temperature_J5_dlc5,4. Độ lệch chuẩn 5 dòng,1,0
+Speed_J0_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Speed_J1_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Speed_J2_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Speed_J3_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Speed_J4_dlc5,4. Độ lệch chuẩn 5 dòng,1,1
+Speed_J5_dlc5,4. Độ lệch chuẩn 5 dòng,1,1

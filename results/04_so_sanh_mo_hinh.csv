@@ -1,0 +1,6 @@
+﻿Mô hình,Bộ đặc trưng,F1,Precision,Recall,Bắt đúng lỗi,Báo nhầm,Bỏ sót lỗi,Ngưỡng,"F1 ở ngưỡng 0,5",Được chọn
+Luôn đoán bình thường,-,0.0,0.0,0.0,0,0,115,,,0
+Logistic Regression,Có nhiệt độ,0.3114,0.2374,0.4522,52,167,63,0.69,0.2658,0
+Random Forest,Có nhiệt độ,0.684,0.681,0.687,79,37,36,0.28,0.4691,1
+Logistic Regression,Không nhiệt độ,0.2987,0.2383,0.4,46,147,69,0.67,0.2687,0
+Random Forest,Không nhiệt độ,0.5917,0.568,0.6174,71,54,44,0.38,0.5503,0

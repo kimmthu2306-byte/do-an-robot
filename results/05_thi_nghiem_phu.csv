@@ -1,0 +1,4 @@
+﻿Cách chia,Số dòng học,Lỗi học,Số dòng validation,Lỗi validation,Số dòng test,Lỗi test,Ngưỡng,F1 validation,F1,Precision,Recall,Bắt đúng lỗi,Báo nhầm,Bỏ sót lỗi,Vai trò
+Theo thời gian (kết quả chính),4707,305,1177,115,1471,98,0.28,0.684,0.5596,0.5083,0.6224,61,59,37,Kết quả chính
+Chia ngẫu nhiên từng dòng,4707,318,1177,88,1471,112,0.3,0.6965,0.6538,0.5743,0.7589,85,63,27,"Phân tích bổ sung, không dùng để chọn mô hình"
+"Học phiên 1, test phiên 2",2287,164,572,41,4496,313,0.23,0.5823,0.4466,0.4459,0.4473,140,174,173,"Phân tích bổ sung, không dùng để chọn mô hình"
