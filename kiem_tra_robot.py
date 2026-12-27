@@ -516,6 +516,7 @@ def chon_du_lieu():
         st.header("Dữ liệu")
         tai_len = st.file_uploader("Tải file CSV hoặc Excel (.xlsx)", type=["csv", "xlsx"],
                                    on_change=chon_tai_len, key="tai_len")
+        st.caption("Không tải dữ liệu nội bộ của công ty hoặc khách hàng lên bản web công khai")
         st.button("Dùng file mẫu (tập test)", on_click=chon_mau, width="stretch")
         if st.session_state.get("nguon") == "mau":
             st.download_button("Tải file mẫu về", file_mau(), "file_mau_tap_test.csv",
