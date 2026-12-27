@@ -2,23 +2,33 @@
 
 Chạy: .\\.venv\\Scripts\\python.exe -m streamlit run kiem_tra_robot.py
 
-Tải một file dữ liệu có cột như UR3 CobotOps, xem các đợt cảnh báo và tín hiệu quanh
-từng đợt. Dùng mô hình đã lưu của app.py, ngưỡng 0,28 và cách "Báo ngay". Làm sạch như
+Tải một file dữ liệu có cột như UR3 CobotOps, xem các đợt cảnh báo, tín hiệu và sơ đồ
+khớp của từng đợt, rồi tải phiếu kiểm tra PDF. Dùng mô hình đã lưu của app.py, ngưỡng 0,28 và cách "Báo ngay". Làm sạch như
 bước 1, tạo đặc trưng bằng chính hàm của bước 3, đếm đợt bằng chính hàm của bước 8.
 Công cụ không ghi gì ra đĩa.
 """
 
 import hashlib
+import html
 import importlib.util
 import io
+from datetime import datetime
 from pathlib import Path
 
 import altair as alt
 import joblib
+import matplotlib
 import numpy as np
 import pandas as pd
 import sklearn
 import streamlit as st
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 GOC = Path(__file__).resolve().parent
 FILE_MO_HINH = GOC / "models" / "random_forest_buoc5.joblib"
@@ -33,6 +43,18 @@ NHAN = ["Robot_ProtectiveStop", "grip_lost"]
 MAU_KHOP = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]
 MAU_LOI, MAU_CANH_BAO, MAU_CHU_PHU = "#191919", "#ec4647", "#666666"
 GIAY_QUANH = 30   # xem thêm bao nhiêu giây trước và sau đợt cảnh báo
+
+# Nhịp ghi: dữ liệu học có trung vị 1,005 giây và dưới 2% khoảng cách nằm ngoài 0,5-1,5 giây
+NHIP_TRUNG_VI = (0.8, 1.2)
+NHIP_TUNG_DONG = (0.5, 1.5)
+TI_LE_LECH_TOI_DA = 0.10
+
+# Sơ đồ khớp: mức 0, 1, 2 -> (tên, màu nền, màu chữ)
+MUC = [("Xanh", "#1b8a3a", "#ffffff"), ("Vàng", "#f5c400", "#191919"), ("Đỏ", "#d32f2f", "#ffffff")]
+DAI_LUONG = {"Current": "Dòng điện", "Speed": "Tốc độ"}
+KHONG_KHOP_NAO = ("Không khớp nào vượt mức riêng lẻ, mô hình cảnh báo dựa trên nhiều tín hiệu "
+                  "kết hợp")
+LUU_Y_KHOP = "Khớp đổi màu không có nghĩa là khớp hỏng."
 
 
 class LoiFile(ValueError):
@@ -139,6 +161,25 @@ def lam_sach(df):
                          "thieu": int(thieu.sum()), "sach": len(df)}
 
 
+def kiem_tra_nhip(thoi_gian):
+    """Trả về câu cảnh báo nếu file không ghi khoảng 1 giây mỗi dòng, ngược lại None."""
+    khoang = thoi_gian.diff().dt.total_seconds().dropna()
+    if khoang.empty:
+        return "File chỉ có 1 dòng nên không kiểm tra được nhịp ghi. Kết quả không đáng tin."
+    giua = khoang.median()
+    lech = float((~khoang.between(*NHIP_TUNG_DONG)).mean())
+    if NHIP_TRUNG_VI[0] <= giua <= NHIP_TRUNG_VI[1] and lech <= TI_LE_LECH_TOI_DA:
+        return None
+    if NHIP_TRUNG_VI[0] <= giua <= NHIP_TRUNG_VI[1]:
+        ly_do = f"File ghi không đều: {100 * lech:.0f}% khoảng cách giữa hai dòng lệch xa 1 giây."
+    elif giua == 0:
+        ly_do = "Phần lớn các dòng trong file có cùng thời điểm với dòng trước."
+    else:
+        ly_do = "File ghi khoảng " + f"{giua:.3g}".replace(".", ",") + " giây mỗi dòng."
+    return (f"{ly_do} Mô hình chỉ học từ dữ liệu ghi khoảng 1 giây mỗi dòng, "
+            "nên kết quả dưới đây không đáng tin.")
+
+
 # ------------------------------------------------------------------ Mô hình
 @st.cache_resource
 def nap_mo_hinh():
@@ -184,6 +225,167 @@ def file_mau():
     goc = pd.read_excel(FILE_GOC)
     mau = goc[goc["Num"].between(test["Num đầu"], test["Num cuối"])]
     return mau.to_csv(index=False).encode("utf-8")
+
+
+# ------------------------------------------------------------------ So từng khớp với tập train
+@st.cache_data
+def moc_khop():
+    """Mốc 95% và 99% của độ lớn, lấy từ các dòng bình thường trong phần huấn luyện.
+
+    Trả về (bảng mốc, tỉ lệ dòng bình thường vẫn có ít nhất một khớp vàng hoặc đỏ).
+    """
+    so_dong = int(pd.read_csv(FILE_CHIA_TAP, encoding="utf-8-sig")["Số dòng"].iloc[0])
+    hoc = pd.read_csv(buoc3().FILE_SACH, nrows=so_dong)
+    do_lon = hoc.loc[hoc["Loi"] == 0, [f"{d}_{k}" for d in DAI_LUONG for k in KHOP]].abs()
+    moc = do_lon.quantile([0.95, 0.99]).T.set_axis(["95%", "99%"], axis=1)
+    return moc, float((do_lon > moc["95%"]).any(axis=1).mean())
+
+
+def so_khop(dong, moc):
+    """Mức 0/1/2 của từng khớp; màu của khớp là mức cao hơn giữa dòng điện và tốc độ."""
+    hang = []
+    for k in KHOP:
+        h = {"Khớp": k}
+        for d, ten in DAI_LUONG.items():
+            do_lon, m = abs(float(dong[f"{d}_{k}"])), moc.loc[f"{d}_{k}"]
+            h |= {ten: do_lon, f"{ten}: mốc 95%": m["95%"], f"{ten}: mốc 99%": m["99%"],
+                  f"Mức {ten.lower()}": int(do_lon > m["95%"]) + int(do_lon > m["99%"])}
+        h["Mức"] = max(h["Mức dòng điện"], h["Mức tốc độ"])
+        hang.append(h)
+    return pd.DataFrame(hang)
+
+
+def so_do_svg(khop):
+    """Hình cánh tay 6 khớp nhìn ngang, chỉ minh họa thứ tự khớp, không theo tư thế thật."""
+    diem = [(150, 330), (150, 240), (270, 110), (450, 110), (540, 190), (640, 190)]
+    # Chỗ đặt chữ của từng khớp: (x, y, căn lề)
+    chu = [(185, 326, "start"), (118, 236, "end"), (238, 86, "end"),
+           (450, 56, "middle"), (540, 242, "middle"), (674, 186, "start")]
+    ten_khop = ["đế", "vai", "khuỷu", "cổ tay 1", "cổ tay 2", "cổ tay 3"]
+    p = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 440" '
+         'font-family="Segoe UI, Arial, sans-serif">',
+         '<rect width="860" height="440" fill="#ffffff"/>',
+         '<rect x="90" y="358" width="120" height="14" rx="3" fill="#8a8a8a"/>',
+         '<polyline points="' + " ".join(f"{x},{y}" for x, y in diem)
+         + '" fill="none" stroke="#c9ccd1" stroke-width="26" stroke-linejoin="round" '
+           'stroke-linecap="round"/>']
+    for i, ((x, y), (cx, cy, le)) in enumerate(zip(diem, chu)):
+        h = khop.iloc[i]
+        ten_mau, nen, muc_chu = MUC[h["Mức"]]
+        p.append(f'<circle cx="{x}" cy="{y}" r="25" fill="{nen}" stroke="#ffffff" stroke-width="3"/>'
+                 f'<text x="{x}" y="{y + 6}" text-anchor="middle" font-size="17" '
+                 f'font-weight="bold" fill="{muc_chu}">J{i}</text>'
+                 f'<text x="{cx}" y="{cy}" text-anchor="{le}" font-size="15" fill="#191919">'
+                 f'{ten_khop[i]}: <tspan font-weight="bold">{ten_mau.lower()}</tspan></text>')
+        vuot = [t.lower() for t in DAI_LUONG.values() if h[f"Mức {t.lower()}"]]
+        if vuot:
+            p.append(f'<text x="{cx}" y="{cy + 18}" text-anchor="{le}" font-size="13" '
+                     f'fill="#555555">do {" và ".join(vuot)}</text>')
+    for i, ((ten, nen, _), y_nghia) in enumerate(zip(
+            MUC, ("không vượt mốc 95%", "vượt mốc 95%", "vượt mốc 99%"))):
+        x = 90 + 235 * i
+        p.append(f'<circle cx="{x}" cy="412" r="9" fill="{nen}"/>'
+                 f'<text x="{x + 16}" y="417" font-size="14" fill="#191919">{ten}: {y_nghia}</text>')
+    return "".join(p) + "</svg>"
+
+
+def ve_so_do(df, mot_dot):
+    """Sơ đồ khớp tại dòng có điểm lỗi cao nhất của đợt, kèm bảng so sánh."""
+    dong = df.loc[df["Diem"].iloc[mot_dot["dau"]:mot_dot["cuoi"] + 1].idxmax()]
+    moc, ti_le = moc_khop()
+    khop = so_khop(dong, moc)
+    st.markdown(f"**Sơ đồ 6 khớp lúc {dong['Lúc']}** (dòng có điểm lỗi cao nhất của đợt: "
+                + f"{dong['Diem']:.2f}".replace(".", ",") + ")")
+    st.image(so_do_svg(khop), width=760)
+    if khop["Mức"].max() == 0:
+        st.info(KHONG_KHOP_NAO)
+    st.markdown(f"**{LUU_Y_KHOP}** Màu chỉ cho biết độ lớn dòng điện hoặc tốc độ của khớp tại "
+                "dòng này cao hơn 95% hoặc 99% số dòng bình thường trong tập train.")
+    st.caption(f"Ngay trong các dòng bình thường của tập train, {100 * ti_le:.0f}% vẫn có ít nhất "
+               "một khớp vàng hoặc đỏ. Hình chỉ minh họa thứ tự khớp, không phải tư thế thật.")
+    st.markdown("**Bảng so sánh từng khớp**")
+    bang = khop.drop(columns="Mức")
+    for t in ("Mức dòng điện", "Mức tốc độ"):
+        bang[t] = bang[t].map(lambda i: MUC[i][0])
+    st.dataframe(bang.round(3), hide_index=True, column_config={
+        c: st.column_config.NumberColumn(format="%.3f")
+        for c in bang.columns if c.startswith(tuple(DAI_LUONG.values()))})
+
+
+# ------------------------------------------------------------------ Phiếu kiểm tra PDF
+@st.cache_data(max_entries=5)
+def tao_phieu(ten_file, tu, den, dot, nhip, luc_lap):
+    """Phiếu A4 tiếng Việt; ô ghi chú và ô ký tên để trống, không kết luận đạt hay không đạt."""
+    # Phông DejaVu đi kèm matplotlib, có đủ chữ tiếng Việt
+    phong = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
+    pdfmetrics.registerFont(TTFont("DejaVu", phong / "DejaVuSans.ttf"))
+    pdfmetrics.registerFont(TTFont("DejaVu-Dam", phong / "DejaVuSans-Bold.ttf"))
+    thuong = ParagraphStyle("thuong", fontName="DejaVu", fontSize=9.5, leading=14)
+    dam = ParagraphStyle("dam", parent=thuong, fontName="DejaVu-Dam")
+    o_bang = ParagraphStyle("o_bang", parent=thuong, fontSize=8, leading=10.5)
+    dau_bang = ParagraphStyle("dau_bang", parent=o_bang, fontName="DejaVu-Dam")
+    tieu_de = ParagraphStyle("tieu_de", parent=dam, fontSize=15, leading=20, spaceAfter=2 * mm)
+    muc = ParagraphStyle("muc", parent=dam, fontSize=11, leading=15, spaceBefore=5 * mm,
+                         spaceAfter=2 * mm)
+    rong = A4[0] - 36 * mm
+    vien = ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#666666"))
+
+    def khung(chu, nen):
+        return Table([[Paragraph(html.escape(chu), dam)]], colWidths=[rong], style=TableStyle([
+            vien, ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(nen)),
+            ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
+
+    phan = [Paragraph("PHIẾU KIỂM TRA ROBOT SAU SỬA CHỮA", tieu_de),
+            Paragraph("Bản thử nghiệm", thuong), Spacer(1, 3 * mm), khung(LUU_Y, "#fff8e1")]
+    if nhip:
+        phan += [Spacer(1, 2 * mm), khung("CẢNH BÁO: " + nhip, "#fdecea")]
+    phan += [Spacer(1, 3 * mm), Table(
+        [[Paragraph(a, dam), Paragraph(html.escape(b), thuong)] for a, b in [
+            ("Tên file", ten_file), ("Thời gian dữ liệu", f"{tu} đến {den} (UTC)"),
+            ("Lập phiếu lúc", luc_lap), ("Số đợt cảnh báo", str(len(dot)))]],
+        colWidths=[42 * mm, rong - 42 * mm],
+        style=TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (0, -1), 0),
+                          ("TOPPADDING", (0, 0), (-1, -1), 1.5),
+                          ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))]
+
+    phan.append(Paragraph("Các đợt cảnh báo", muc))
+    if dot.empty:
+        phan.append(Paragraph("Không có đợt cảnh báo nào. Mô hình có thể bỏ sót lỗi, nên điều này "
+                              "không khẳng định robot bình thường.", thuong))
+    else:
+        co_nhan = "Đối chiếu nhãn" in dot
+        cot = ["STT", "Bắt đầu", "Kết thúc", "Số dòng", "Điểm lỗi cao nhất"]
+        bang = [[Paragraph(c, dau_bang) for c in cot + (["Đối chiếu nhãn"] if co_nhan else [])]]
+        for _, d in dot.iterrows():
+            o = [str(d["STT"]), d["Bắt đầu"], d["Kết thúc"], str(d["Số dòng"]),
+                 f"{d['Điểm lỗi cao nhất']:.2f}".replace(".", ",")]
+            bang.append([Paragraph(c, o_bang) for c in o + ([d["Đối chiếu nhãn"]] if co_nhan else [])])
+        ti_le = [1, 3.2, 3.2, 1.4, 1.8] + ([2.2] if co_nhan else [])
+        phan.append(Table(bang, colWidths=[rong * t / sum(ti_le) for t in ti_le], repeatRows=1,
+                          style=TableStyle([
+                              ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#b5b5b5")),
+                              ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eeeeee")),
+                              ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                              ("TOPPADDING", (0, 0), (-1, -1), 2),
+                              ("BOTTOMPADDING", (0, 0), (-1, -1), 3)])))
+
+    phan.append(KeepTogether([
+        Paragraph("Ghi chú", muc),
+        Table([[""]], colWidths=[rong], rowHeights=[38 * mm], style=TableStyle([vien])),
+        Spacer(1, 5 * mm),
+        Table([["", Paragraph("Người kiểm tra (ký, ghi rõ họ tên, ngày)", dam)], ["", ""]],
+              colWidths=[rong * 0.45, rong * 0.55], rowHeights=[8 * mm, 30 * mm],
+              style=TableStyle([("BOX", (1, 0), (1, 1), 0.7, colors.HexColor("#666666"))]))]))
+
+    def chan_trang(trang, tai_lieu):
+        trang.setFont("DejaVu", 7.5)
+        trang.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Trang {tai_lieu.page}")
+
+    ra = io.BytesIO()
+    SimpleDocTemplate(ra, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm,
+                      bottomMargin=18 * mm, title="Phiếu kiểm tra robot sau sửa chữa",
+                      author="").build(phan, onFirstPage=chan_trang, onLaterPages=chan_trang)
+    return ra.getvalue()
 
 
 # ------------------------------------------------------------------ Biểu đồ
@@ -361,6 +563,9 @@ def main():
 
     # --- Tổng quan ---
     st.subheader("Tổng quan")
+    nhip = kiem_tra_nhip(df["Timestamp"])
+    if nhip:
+        st.error(f"**KẾT QUẢ KHÔNG ĐÁNG TIN.** {nhip}")
     st.caption(f"{file[0]}: đọc {tom_tat['goc']} dòng, bỏ {tom_tat['trung']} dòng trùng và "
                f"{tom_tat['thieu']} dòng mất tín hiệu, phân tích {tom_tat['sach']} dòng "
                f"({df['Lúc'].iloc[0]} đến {df['Lúc'].iloc[-1]}).")
@@ -373,6 +578,10 @@ def main():
     else:
         st.caption("File không có đủ hai cột nhãn Robot_ProtectiveStop và grip_lost, "
                    "nên không biết cảnh báo nào đúng, cảnh báo nào nhầm.")
+    phieu = tao_phieu(file[0], df["Lúc"].iloc[0], df["Lúc"].iloc[-1], dot, nhip,
+                      datetime.now().strftime("%d/%m/%Y %H:%M"))
+    st.download_button("Tải phiếu kiểm tra (PDF)", phieu, "phieu_kiem_tra_robot.pdf",
+                       "application/pdf", on_click="ignore")
     if dot.empty:
         st.info("Không có đợt cảnh báo nào. Điều này không có nghĩa là robot chắc chắn "
                 "bình thường, vì mô hình có thể bỏ sót lỗi.")
@@ -407,6 +616,10 @@ def main():
     st.caption(f"Hiện thêm {GIAY_QUANH} giây trước và sau. Vùng tô hồng là đợt cảnh báo đang chọn.")
     khop = st.multiselect("Khớp hiển thị", KHOP, KHOP, placeholder="Chọn khớp") or KHOP
     ve_chi_tiet(df, dot.iloc[st.session_state.dot - 1], co_nhan, khop, do_rong)
+
+    # --- Sơ đồ khớp chỉ để tham khảo: màu không giúp phân biệt đợt cảnh báo ---
+    with st.expander("Tham khảo: số liệu từng khớp", expanded=False):
+        ve_so_do(df, dot.iloc[st.session_state.dot - 1])
 
 
 if __name__ == "__main__":

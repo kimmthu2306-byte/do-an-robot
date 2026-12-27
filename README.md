@@ -155,10 +155,20 @@ Mô hình được lưu trong `models/`; mỗi lần khởi động, ứng dụn
 
 1. Tải file CSV hoặc Excel (.xlsx) có cột như UR3 CobotOps, hoặc bấm **Dùng file mẫu (tập test)**. Nếu thiếu cột, công cụ báo tên các cột còn thiếu.
 2. Xem dòng thời gian các đợt cảnh báo, rồi chọn một đợt để xem dòng điện và tốc độ các khớp quanh lúc đó.
+3. Tải phiếu kiểm tra PDF: tên file, thời gian, số đợt cảnh báo, bảng các đợt, ô ghi chú và ô ký tên để trống. Phiếu không ghi kết luận đạt hay không đạt.
+
+Nếu file không ghi khoảng 1 giây mỗi dòng, công cụ cảnh báo rằng kết quả không đáng tin.
+
+Mục **Tham khảo: số liệu từng khớp** ở cuối trang có sơ đồ 6 khớp, so độ lớn dòng điện và tốc độ với các dòng bình thường trong tập train (vàng: vượt mốc 95%, đỏ: vượt mốc 99%). Khớp đổi màu không có nghĩa là khớp hỏng: ở file mẫu, tỉ lệ có khớp đổi màu trong các đợt cảnh báo bằng với các dòng không cảnh báo (27%).
 
 Các cột bắt buộc: `Timestamp`, `Current_J0`–`Current_J5`, `Speed_J0`–`Speed_J5`, `Temperature_J0` (hoặc `Temperature_T0`)–`Temperature_J5` và `Tool_current`. Hai cột nhãn `Robot_ProtectiveStop` và `grip_lost` không bắt buộc; nếu có đủ cả hai, công cụ đối chiếu cảnh báo với lỗi thật.
 
 Dữ liệu được làm sạch và tạo đặc trưng như bước 1 và bước 3. File mẫu cho 39/51 đợt lỗi bắt được và 8 đợt báo nhầm, giống bước 8. Nếu công cụ báo chưa có mô hình, hãy mở `app.py` một lần để tạo.
+
+Hạn chế của công cụ:
+
+- Chưa so sánh được trước và sau sửa chữa: mỗi lần chỉ phân tích một file.
+- Chưa thử trên robot khác: mô hình chỉ học và kiểm tra trên dữ liệu của một robot UR3.
 
 ## Cấu trúc thư mục
 
