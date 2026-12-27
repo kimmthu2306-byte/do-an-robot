@@ -42,6 +42,21 @@ AP (average precision) đo khả năng xếp dòng lỗi lên trên dòng bình 
 
 Boosting có F1 trung bình cao hơn 0,091, nhưng mức chênh dao động mạnh giữa các lượt (độ lệch chuẩn 0,179) và AP lại thấp hơn. Vì chưa có phương án nào tốt hơn rõ ràng, Random Forest ở bước 5 vẫn là kết quả chính.
 
+### Phân tích bổ sung: tách riêng mô hình cho hai loại lỗi
+
+Bước 7 so sánh một mô hình học chung mọi lỗi với hai mô hình riêng cho dừng bảo vệ và mất kẹp. Cả hai cách đều dùng Random Forest với tham số của bước 5, bộ có nhiệt độ và 5 lượt chia như bước 6. Điểm của hai mô hình riêng được gộp lại và dùng một ngưỡng chung. Tập test không được dùng. Bảng dưới là trung bình 5 lượt và 3 seed:
+
+| Chỉ số | Một mô hình chung | Hai mô hình riêng | Số lượt mô hình riêng tốt hơn |
+|---|---|---|---|
+| F1, lỗi bất kỳ (tiêu chí chính) | 0,296 | **0,389** | 5/5 |
+| AP, lỗi bất kỳ | 0,437 | **0,471** | 4/5 |
+| AP dừng bảo vệ | 0,347 | **0,476** | 5/5 |
+| AP mất kẹp | 0,327 | **0,459** | 5/5 |
+| Recall dừng bảo vệ | 0,407 | **0,511** | 5/5 |
+| Recall mất kẹp | 0,329 | **0,415** | 3/5 |
+
+Tách riêng cho F1 cao hơn ở cả 5 lượt, nên đây là hướng cải tiến có triển vọng nhất trong các hướng đã thử. Tuy vậy, mức tăng phụ thuộc nhiều vào một lượt (tăng 0,293, bốn lượt còn lại chỉ tăng khoảng 0,01–0,08), và có lượt chỉ có 2 đợt mất kẹp để chấm. Cần dữ liệu mới để xác nhận, nên kết quả chính vẫn là mô hình ở bước 5.
+
 ### Hạn chế
 
 - **Báo nhầm còn nhiều:** 59 trong 120 cảnh báo của Random Forest trên tập test là sai, nên chưa phù hợp để dùng trong thực tế.
@@ -78,6 +93,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe src\04_huan_luyen.py
 .\.venv\Scripts\python.exe src\05_danh_gia.py
 .\.venv\Scripts\python.exe src\06_tinh_chinh.py
+.\.venv\Scripts\python.exe src\07_tach_loi.py
 ```
 
 Muốn vẽ lại hình của bước 5 mà không chấm lại test, thêm `--chi-ve` vào cuối lệnh.
@@ -92,6 +108,7 @@ Bước 6 mất khoảng 9 phút. Muốn chỉ chạy lại phần kiểm tra nh
 | 4. Huấn luyện mô hình | `src/04_huan_luyen.py` | `results/04_chia_tap.csv`, `results/04_so_sanh_mo_hinh.csv` | Xong |
 | 5. Đánh giá | `src/05_danh_gia.py` | `results/05_*.csv`, `images/05_*.png` | Xong |
 | 6. Tinh chỉnh (bổ sung) | `src/06_tinh_chinh.py` | `results/06_*.csv` | Xong |
+| 7. Tách hai loại lỗi (bổ sung) | `src/07_tach_loi.py` | `results/07_*.csv` | Xong |
 
 ## Cấu trúc thư mục
 
