@@ -53,18 +53,20 @@ def ti_le_dot(nhan, canh_bao):
     return len(set(dot[(dot > 0) & (canh_bao == 1)])) / dot.max()
 
 
-def cham(nhan_luot, p_chung, p_rieng):
+def cham(nhan_phan, p_chung, p_rieng):
     """Chấm hai cách làm trên cả 5 lượt.
 
-    nhan_luot: danh sách bảng nhãn từng lượt; p_chung: điểm mô hình chung từng lượt;
-    p_rieng[loại]: điểm mô hình riêng từng lượt.
+    nhan_phan: danh sách bảng nhãn từng phần; p_chung: điểm mô hình chung từng phần;
+    p_rieng[loại]: điểm mô hình riêng từng phần. Phần 0 là phần mồi của bước 6, chỉ
+    dùng để chọn ngưỡng; phần 1..5 là phần chấm của lượt 1..5.
     """
-    y_luot = [n["Loi"].to_numpy() for n in nhan_luot]
+    y_phan = [n["Loi"].to_numpy() for n in nhan_phan]
     p_gop = [1 - (1 - a) * (1 - b) for a, b in zip(*p_rieng.values())]
     ra = []
     for cach, p in [(CHUNG, p_chung), (TACH, p_gop)]:
-        diem = buoc6.cham_cac_luot(y_luot, p)
-        for k, nhan in enumerate(nhan_luot):
+        diem = buoc6.cham_cac_luot(y_phan, p).set_index("Lượt")
+        for k in diem.index:
+            nhan = nhan_phan[k]
             canh_bao = (p[k] >= diem.loc[k, "Ngưỡng"]).astype(int)
             for loai, cot in LOAI.items():
                 la = nhan[cot].to_numpy()
@@ -72,10 +74,10 @@ def cham(nhan_luot, p_chung, p_rieng):
                 diem.loc[k, f"Tỉ lệ đợt {loai}"] = ti_le_dot(la, canh_bao)
                 # AP của riêng một loại: bỏ các dòng chỉ có loại kia, để mô hình
                 # chung không bị trừ điểm vì báo đúng loại lỗi còn lại
-                giu = (la == 1) | (y_luot[k] == 0)
+                giu = (la == 1) | (y_phan[k] == 0)
                 diem_loai = p_chung[k] if cach == CHUNG else p_rieng[loai][k]
                 diem.loc[k, f"AP {loai}"] = average_precision_score(la[giu], diem_loai[giu])
-        ra.append(diem.assign(**{"Cách làm": cach}))
+        ra.append(diem.reset_index().assign(**{"Cách làm": cach}))
     return pd.concat(ra)
 
 
@@ -84,12 +86,13 @@ def main():
     nhan = pd.read_csv(FILE_SACH, usecols=["Loi", *LOAI.values()], nrows=len(y))
     if not np.array_equal(nhan["Loi"].to_numpy(), y):
         raise ValueError("Nhãn không khớp với bộ đặc trưng")
-    nhan_luot = [nhan.iloc[khoi[k]:khoi[k + 1]] for k in range(1, buoc6.SO_LUOT + 1)]
+    cac_phan = range(buoc6.SO_LUOT + 1)  # phần mồi và 5 phần chấm
+    nhan_phan = [nhan.iloc[khoi[k]:khoi[k + 1]] for k in cac_phan]
 
     # --- 1. Huấn luyện song song ---
     muc_tieu = {"chung": "Loi", **LOAI}
     viec = [(bo, seed, ten, k) for bo in du_lieu for seed in CAC_SEED
-            for ten in muc_tieu for k in range(1, buoc6.SO_LUOT + 1)]
+            for ten in muc_tieu for k in cac_phan]
     kq = Parallel(n_jobs=buoc6.SO_TIEN_TRINH)(
         delayed(hoc_va_doan)(
             buoc6.tao_mo_hinh(buoc6.RF, buoc6.HIEN_TAI[2], seed),
@@ -98,12 +101,11 @@ def main():
     p = dict(zip(viec, kq))
 
     # --- 2. Chấm điểm ---
-    cac_luot = range(1, buoc6.SO_LUOT + 1)
     bang = []
     for bo in du_lieu:
         for seed in CAC_SEED:
-            diem = cham(nhan_luot, [p[bo, seed, "chung", k] for k in cac_luot],
-                        {t: [p[bo, seed, t, k] for k in cac_luot] for t in LOAI})
+            diem = cham(nhan_phan, [p[bo, seed, "chung", k] for k in cac_phan],
+                        {t: [p[bo, seed, t, k] for k in cac_phan] for t in LOAI})
             bang.append(diem.assign(**{"Bộ đặc trưng": bo, "Seed": seed}))
     bang = pd.concat(bang)
     khoa = ["Bộ đặc trưng", "Cách làm"]

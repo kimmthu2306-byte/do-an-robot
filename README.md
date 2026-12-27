@@ -34,13 +34,15 @@ Bước 6 thử 12 phương án Random Forest và 16 phương án boosting (`His
 
 | Phương án | F1 trung bình | AP trung bình | Số lượt có F1 cao hơn mô hình hiện tại |
 |---|---|---|---|
-| Random Forest hiện tại (có nhiệt độ) | 0,311 | **0,434** | – |
-| Random Forest tốt nhất (không nhiệt độ) | 0,366 | 0,407 | 3/5 |
-| Boosting tốt nhất (không nhiệt độ) | **0,402** | 0,409 | 3/5 |
+| Random Forest hiện tại (có nhiệt độ) | 0,362 | **0,434** | – |
+| Random Forest tốt nhất (có nhiệt độ) | 0,383 | 0,426 | 3/5 |
+| Boosting tốt nhất (không nhiệt độ) | **0,387** | 0,409 | 1/5 |
+
+Ngưỡng của mỗi lượt chỉ được chọn từ dữ liệu đứng trước phần chấm. Lượt 1 chỉ có 3 đợt lỗi để chọn ngưỡng, nên ngưỡng của lượt này kém chắc chắn nhất.
 
 AP (average precision) đo khả năng xếp dòng lỗi lên trên dòng bình thường, không phụ thuộc ngưỡng. Điểm của Random Forest là trung bình 5 seed. Các điểm này không so trực tiếp được với kết quả trên tập test, vì dữ liệu học và dữ liệu chấm khác nhau.
 
-Boosting có F1 trung bình cao hơn 0,091, nhưng mức chênh dao động mạnh giữa các lượt (độ lệch chuẩn 0,179) và AP lại thấp hơn. Vì chưa có phương án nào tốt hơn rõ ràng, Random Forest ở bước 5 vẫn là kết quả chính.
+Boosting có F1 trung bình cao hơn 0,024, nhưng chỉ hơn ở 1/5 lượt và AP lại thấp hơn. Random Forest tốt nhất chỉ hơn 0,021, trong khi mức chênh dao động 0,044 giữa các lượt (độ lệch chuẩn). Vì chưa có phương án nào tốt hơn rõ ràng, Random Forest ở bước 5 vẫn là kết quả chính.
 
 ### Phân tích bổ sung: tách riêng mô hình cho hai loại lỗi
 
@@ -48,14 +50,15 @@ Bước 7 so sánh một mô hình học chung mọi lỗi với hai mô hình r
 
 | Chỉ số | Một mô hình chung | Hai mô hình riêng | Số lượt mô hình riêng tốt hơn |
 |---|---|---|---|
-| F1, lỗi bất kỳ (tiêu chí chính) | 0,296 | **0,389** | 5/5 |
+| F1, lỗi bất kỳ (tiêu chí chính) | 0,360 | **0,413** | 5/5 |
 | AP, lỗi bất kỳ | 0,437 | **0,471** | 4/5 |
 | AP dừng bảo vệ | 0,347 | **0,476** | 5/5 |
 | AP mất kẹp | 0,327 | **0,459** | 5/5 |
-| Recall dừng bảo vệ | 0,407 | **0,511** | 5/5 |
-| Recall mất kẹp | 0,329 | **0,415** | 3/5 |
+| Precision, lỗi bất kỳ | **0,366** | 0,357 | 3/5 |
+| Recall dừng bảo vệ | 0,673 | **0,775** | 3/5 |
+| Recall mất kẹp | 0,628 | **0,640** | 4/5 |
 
-Tách riêng cho F1 cao hơn ở cả 5 lượt, nên đây là hướng cải tiến có triển vọng nhất trong các hướng đã thử. Tuy vậy, mức tăng phụ thuộc nhiều vào một lượt (tăng 0,293, bốn lượt còn lại chỉ tăng khoảng 0,01–0,08), và có lượt chỉ có 2 đợt mất kẹp để chấm. Cần dữ liệu mới để xác nhận, nên kết quả chính vẫn là mô hình ở bước 5.
+Tách riêng cho F1 cao hơn ở cả 5 lượt, nên đây là hướng cải tiến có triển vọng nhất trong các hướng đã thử. Tuy vậy, mức tăng phụ thuộc nhiều vào một lượt (tăng 0,166, bốn lượt còn lại chỉ tăng khoảng 0,00–0,04), và có lượt chỉ có 2 đợt mất kẹp để chấm. Cần dữ liệu mới để xác nhận, nên kết quả chính vẫn là mô hình ở bước 5.
 
 ### Phân tích bổ sung: giảm báo nhầm bằng quy tắc xác nhận
 
@@ -76,7 +79,7 @@ Các quy tắc xác nhận **không cải thiện** được kết quả, nên v
 
 - **Báo nhầm còn nhiều:** 59 trong 120 dòng cảnh báo của Random Forest trên tập test là sai, nên chưa phù hợp để dùng trong thực tế.
 - **Kết quả phụ thuộc phiên chạy:** khi học trên phiên 1 và test trên phiên 2, F1 của Random Forest chỉ còn 0,447.
-- F1 trung bình qua 5 lượt chia theo thời gian chỉ 0,311, nên kết quả dao động nhiều theo thời điểm.
+- F1 trung bình qua 5 lượt chia theo thời gian chỉ 0,362, nên kết quả dao động nhiều theo thời điểm.
 - **Dữ liệu ít:** chỉ có một robot, ghi trong một ngày, và tập test chỉ có 98 dòng lỗi.
 - **Chỉ phát hiện, chưa dự báo:** mô hình nhận biết lỗi tại thời điểm đang xét, không cảnh báo trước khi lỗi xảy ra.
 - **Vai trò của nhiệt độ chưa rõ:** bộ có nhiệt độ cho F1 validation cao hơn (0,684 so với 0,592), nhưng xáo trộn nhóm nhiệt độ lại gần như không làm F1 giảm.
@@ -115,7 +118,7 @@ py -3.13 -m venv .venv
 
 Muốn vẽ lại hình của bước 5 mà không chấm lại test, thêm `--chi-ve` vào cuối lệnh.
 
-Bước 6 mất khoảng 9 phút. Muốn chỉ chạy lại phần kiểm tra nhiều seed (khoảng 2 phút) từ các bảng đã lưu, thêm `--do-ben` vào cuối lệnh.
+Bước 6 mất khoảng 5–10 phút tùy máy. Muốn chỉ chạy lại phần kiểm tra nhiều seed (khoảng 2 phút) từ các bảng đã lưu, thêm `--do-ben` vào cuối lệnh.
 
 | Bước | File | Kết quả | Trạng thái |
 |---|---|---|---|

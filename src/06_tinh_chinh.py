@@ -9,8 +9,10 @@ Chỉ đọc 80% dữ liệu đầu. Các dòng test không được nạp vào 
 Đây là phân tích bổ sung, không thay kết quả chính ở bước 5.
 
 Cách chấm: 80% đầu được cắt thành 6 khối theo thời gian. Lượt k học trên các khối
-1..k và chấm trên khối k+1. Ngưỡng dùng cho một lượt được chọn từ dự đoán của 4 lượt
-còn lại, nên không lượt nào tự chọn ngưỡng cho chính mình.
+1..k và chấm trên khối k+1. Ngưỡng của lượt k chỉ được chọn từ dữ liệu đứng trước phần
+chấm: dự đoán của các lượt trước, cộng với "phần mồi" là 20% cuối của khối 1 (dự đoán
+bởi mô hình học trên 80% đầu của khối 1). Phần mồi chỉ để chọn ngưỡng, không tính điểm.
+Nó chỉ có vài đợt lỗi nên ngưỡng của lượt 1 kém chắc chắn nhất.
 Tiêu chí chọn, chốt trước khi chạy: F1 lớp lỗi trung bình của 5 lượt.
 
 Chạy bình thường : cả hai phần, mất nhiều phút.
@@ -63,10 +65,16 @@ def tao_mo_hinh(ten, tham_so, seed):
 
 
 def chia_khoi(loi):
-    """Các điểm cắt của 6 khối, dời để không cắt giữa một đợt lỗi."""
+    """Các điểm cắt, dời để không cắt giữa một đợt lỗi.
+
+    Trả về [đầu phần mồi, hết khối 1, hết khối 2, ..., hết khối 6]. Phần thứ k là
+    [khoi[k], khoi[k + 1]) và được dự đoán bởi mô hình học trên mọi dòng trước nó:
+    phần 0 là phần mồi, phần 1..5 là phần chấm của lượt 1..5.
+    """
     n, so_khoi = len(loi), SO_LUOT + 1
     cat = [buoc4.diem_cat(loi, round(n * k / so_khoi)) for k in range(1, so_khoi)]
-    return [0, *cat, n]
+    moi = buoc4.diem_cat(loi[:cat[0]], round(cat[0] * buoc4.TI_LE_HUAN_LUYEN))
+    return [moi, *cat, n]
 
 
 def du_doan(ten, tham_so, seed, x, y, hoc_den, cham_den):
@@ -82,27 +90,26 @@ def bang_f1(y, xac_suat):
     return 2 * dung / np.maximum(canh_bao.sum(axis=0) + y.sum(), 1)
 
 
-def cham_cac_luot(y_luot, p_luot):
-    """Điểm từng lượt, với ngưỡng chọn từ 4 lượt còn lại."""
+def cham_cac_luot(y_phan, p_phan):
+    """Điểm của lượt 1..5, với ngưỡng chỉ chọn từ các phần đứng trước (gồm phần mồi)."""
     hang = []
-    for k in range(SO_LUOT):
-        khac = [i for i in range(SO_LUOT) if i != k]
-        f1 = bang_f1(np.concatenate([y_luot[i] for i in khac]),
-                     np.concatenate([p_luot[i] for i in khac]))
+    for k in range(1, SO_LUOT + 1):
+        f1 = bang_f1(np.concatenate(y_phan[:k]), np.concatenate(p_phan[:k]))
         nguong = float(buoc4.CAC_NGUONG[int(np.argmax(f1))])
-        hang.append({"Lượt": k + 1, "Số dòng lỗi": int(y_luot[k].sum()), "Ngưỡng": nguong,
-                     **buoc4.tinh_diem(y_luot[k], (p_luot[k] >= nguong).astype(int)),
-                     "AP": average_precision_score(y_luot[k], p_luot[k])})
+        hang.append({"Lượt": k, "Số dòng lỗi": int(y_phan[k].sum()), "Ngưỡng": nguong,
+                     **buoc4.tinh_diem(y_phan[k], (p_phan[k] >= nguong).astype(int)),
+                     "AP": average_precision_score(y_phan[k], p_phan[k])})
     return pd.DataFrame(hang)
 
 
 def chay(phuong_an, du_lieu, y, khoi):
     """Chạy song song mọi (phương án, lượt); trả về bảng điểm của từng phương án."""
+    so_phan = SO_LUOT + 1  # phần mồi và 5 phần chấm
     p = Parallel(n_jobs=SO_TIEN_TRINH)(
         delayed(du_doan)(ten, ts, seed, du_lieu[bo], y, khoi[k], khoi[k + 1])
-        for ten, bo, ts, seed in phuong_an for k in range(1, SO_LUOT + 1))
-    y_luot = [y[khoi[k]:khoi[k + 1]] for k in range(1, SO_LUOT + 1)]
-    return [cham_cac_luot(y_luot, p[i * SO_LUOT:(i + 1) * SO_LUOT])
+        for ten, bo, ts, seed in phuong_an for k in range(so_phan))
+    y_phan = [y[khoi[k]:khoi[k + 1]] for k in range(so_phan)]
+    return [cham_cac_luot(y_phan, p[i * so_phan:(i + 1) * so_phan])
             for i in range(len(phuong_an))]
 
 
