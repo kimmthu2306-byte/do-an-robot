@@ -131,7 +131,11 @@ Bước 6 mất khoảng 5–10 phút tùy máy. Muốn chỉ chạy lại phầ
 | 7. Tách hai loại lỗi (bổ sung) | `src/07_tach_loi.py` | `results/07_*.csv` | Xong |
 | 8. Giảm báo nhầm (bổ sung) | `src/08_giam_bao_nham.py` | `results/08_*.csv` | Xong |
 
-## Ứng dụng phát lại
+## Hai ứng dụng
+
+Cả hai đều dùng mô hình Random Forest của bước 5, ngưỡng mặc định 0,28 và báo ngay khi điểm lỗi đạt ngưỡng.
+
+### Phát lại tập test
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run app.py
@@ -139,7 +143,22 @@ Bước 6 mất khoảng 5–10 phút tùy máy. Muốn chỉ chạy lại phầ
 
 Ứng dụng phát lại tập test theo thời gian: dòng điện và tốc độ các khớp, điểm lỗi, ngưỡng, cảnh báo so với lỗi thật. **Đây là phát lại dữ liệu UR3 công khai, không phải robot đang chạy.**
 
-Ứng dụng dùng mô hình Random Forest của bước 5 và báo ngay khi điểm lỗi đạt ngưỡng. Mô hình được lưu trong `models/`; mỗi lần khởi động, ứng dụng kiểm tra F1 trên tập test vẫn là 0,560. Nếu chưa có file mô hình hoặc phiên bản scikit-learn khác, ứng dụng tự huấn luyện lại như bước 4. Ở ngưỡng 0,28, phát hết tập test cho 39/51 đợt lỗi bắt được và 8 đợt báo nhầm, giống bước 8. Các ngưỡng khác chỉ để minh họa.
+Mô hình được lưu trong `models/`; mỗi lần khởi động, ứng dụng kiểm tra F1 trên tập test vẫn là 0,560. Nếu chưa có file mô hình hoặc phiên bản scikit-learn khác, ứng dụng tự huấn luyện lại như bước 4. Ở ngưỡng 0,28, phát hết tập test cho 39/51 đợt lỗi bắt được và 8 đợt báo nhầm, giống bước 8. Các ngưỡng khác chỉ để minh họa.
+
+### Công cụ hỗ trợ kiểm tra robot sau sửa chữa (bản thử nghiệm)
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run kiem_tra_robot.py
+```
+
+> Cảnh báo chỉ gợi ý đoạn cần xem lại, không kết luận robot hỏng. Mô hình mới kiểm tra trên dữ liệu UR3 công khai.
+
+1. Tải file CSV hoặc Excel (.xlsx) có cột như UR3 CobotOps, hoặc bấm **Dùng file mẫu (tập test)**. Nếu thiếu cột, công cụ báo tên các cột còn thiếu.
+2. Xem dòng thời gian các đợt cảnh báo, rồi chọn một đợt để xem dòng điện và tốc độ các khớp quanh lúc đó.
+
+Các cột bắt buộc: `Timestamp`, `Current_J0`–`Current_J5`, `Speed_J0`–`Speed_J5`, `Temperature_J0` (hoặc `Temperature_T0`)–`Temperature_J5` và `Tool_current`. Hai cột nhãn `Robot_ProtectiveStop` và `grip_lost` không bắt buộc; nếu có đủ cả hai, công cụ đối chiếu cảnh báo với lỗi thật.
+
+Dữ liệu được làm sạch và tạo đặc trưng như bước 1 và bước 3. File mẫu cho 39/51 đợt lỗi bắt được và 8 đợt báo nhầm, giống bước 8. Nếu công cụ báo chưa có mô hình, hãy mở `app.py` một lần để tạo.
 
 ## Cấu trúc thư mục
 
@@ -149,6 +168,7 @@ data/processed/   dữ liệu đã làm sạch
 src/              code, mỗi bước một file
 images/           biểu đồ
 results/          bảng kết quả
-models/           mô hình đã lưu cho ứng dụng
+models/           mô hình đã lưu cho hai ứng dụng
 app.py            ứng dụng phát lại tập test
+kiem_tra_robot.py công cụ hỗ trợ kiểm tra robot sau sửa chữa
 ```

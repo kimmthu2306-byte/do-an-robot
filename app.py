@@ -264,9 +264,9 @@ def man_hinh():
     chu_nguong = f"{nguong:.2f}".replace(".", ",")
     for tieu_de, bieu_do in [
         ("Dòng điện các khớp",
-         bieu_do_khop(cua_so, "Current", "Dòng điện (A)", khop, mien_x, mien_y(dong_dien))),
+         bieu_do_khop(cua_so, "Current", "Dòng điện", khop, mien_x, mien_y(dong_dien))),
         ("Tốc độ các khớp",
-         bieu_do_khop(cua_so, "Speed", "Tốc độ (rad/s)", khop, mien_x, mien_y(toc))),
+         bieu_do_khop(cua_so, "Speed", "Tốc độ", khop, mien_x, mien_y(toc))),
         (f"Điểm lỗi (nét đứt: ngưỡng {chu_nguong})", bieu_do_diem(cua_so, nguong, mien_x)),
         ("Cảnh báo so với lỗi thật", bieu_do_so_sanh(cua_so, mien_x)),
     ]:
@@ -276,10 +276,12 @@ def man_hinh():
 
     with st.expander(f"Bảng số liệu của {len(cua_so)} dòng đang hiện"):
         bang = cua_so[["Lúc", *dong_dien, *toc, "Diem", "Canh_bao", "Loi", "Kết quả"]]
-        st.dataframe(bang.iloc[::-1].rename(columns={
-            "Diem": "Điểm lỗi", "Canh_bao": "Cảnh báo", "Loi": "Lỗi thật",
-            **{f"Current_{k}": f"Dòng điện {k}" for k in KHOP},
-            **{f"Speed_{k}": f"Tốc độ {k}" for k in KHOP}}), hide_index=True)
+        ten = {"Diem": "Điểm lỗi", "Canh_bao": "Cảnh báo", "Loi": "Lỗi thật",
+               **{f"Current_{k}": f"Dòng điện {k}" for k in KHOP},
+               **{f"Speed_{k}": f"Tốc độ {k}" for k in KHOP}}
+        st.dataframe(bang.iloc[::-1].round(3).rename(columns=ten), hide_index=True, column_config={
+            ten[c]: st.column_config.NumberColumn(format="%.3f")
+            for c in [*dong_dien, *toc, "Diem"]})
 
 
 man_hinh()
