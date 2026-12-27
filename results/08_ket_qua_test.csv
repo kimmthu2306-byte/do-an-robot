@@ -1,0 +1,2 @@
+﻿Quy tắc,Số đợt lỗi,Số đợt bắt được,Số đợt báo nhầm,Trong đó báo muộn,Số giờ theo dõi,Đợt báo nhầm mỗi giờ,Độ trễ trung bình (giây),Độ trễ trung vị (giây),Độ trễ lớn nhất (giây),Dòng báo nhầm,F1,Precision,Recall,Vai trò
+Báo ngay,51,39,8,3,0.4171,19.1814,0.3355,0.0,2.01,59,0.5596,0.5083,0.6224,Phân tích bổ sung

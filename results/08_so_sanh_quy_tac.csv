@@ -1,0 +1,5 @@
+﻿Quy tắc,Số đợt lỗi,Số đợt bắt được,Số đợt báo nhầm,Trong đó báo muộn,Số giờ theo dõi,Đợt báo nhầm mỗi giờ,Độ trễ trung bình (giây),Độ trễ trung vị (giây),Độ trễ lớn nhất (giây),Dòng báo nhầm,F1,Precision,Recall,Đạt điều kiện,Được chọn,Vai trò
+Báo ngay,43,38,8,1,0.3333,24.0028,0.5292,0.0,9.048,37,0.684,0.681,0.687,1,1,Phân tích bổ sung
+2 trong 3 dòng gần nhất,43,30,6,5,0.3333,18.0021,1.4075,1.005,10.055,58,0.4414,0.4579,0.4261,0,0,Phân tích bổ sung
+2 dòng liên tiếp,43,29,7,6,0.3333,21.0025,1.5252,1.005,10.055,25,0.4783,0.6377,0.3826,0,0,Phân tích bổ sung
+3 trong 5 dòng gần nhất,43,16,9,9,0.3333,27.0032,1.7584,2.0065,4.029,60,0.2412,0.2857,0.2087,0,0,Phân tích bổ sung

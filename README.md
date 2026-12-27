@@ -1,4 +1,4 @@
-# Ứng dụng học máy phát hiện lỗi vận hành của robot công nghiệp từ dữ liệu cảm biến
+# Phân tích dữ liệu cảm biến và phát hiện lỗi vận hành của robot công nghiệp
 
 Đồ án so sánh Logistic Regression và Random Forest trong việc phát hiện lỗi của cánh tay robot UR3 từ dữ liệu cảm biến (dòng điện, nhiệt độ, tốc độ khớp).
 
@@ -57,10 +57,26 @@ Bước 7 so sánh một mô hình học chung mọi lỗi với hai mô hình r
 
 Tách riêng cho F1 cao hơn ở cả 5 lượt, nên đây là hướng cải tiến có triển vọng nhất trong các hướng đã thử. Tuy vậy, mức tăng phụ thuộc nhiều vào một lượt (tăng 0,293, bốn lượt còn lại chỉ tăng khoảng 0,01–0,08), và có lượt chỉ có 2 đợt mất kẹp để chấm. Cần dữ liệu mới để xác nhận, nên kết quả chính vẫn là mô hình ở bước 5.
 
+### Phân tích bổ sung: giảm báo nhầm bằng quy tắc xác nhận
+
+Bước 8 giữ nguyên mô hình bước 5 và ngưỡng 0,28, chỉ thử yêu cầu nhiều dòng vượt ngưỡng trước khi cảnh báo. Quy tắc được chọn là quy tắc ít báo nhầm nhất mà không mất quá 10% số đợt lỗi bắt được so với báo ngay. Kết quả trên validation (43 đợt lỗi, 20 phút):
+
+| Quy tắc | Đợt lỗi bắt được | Đợt báo nhầm | Đợt báo nhầm mỗi giờ | Độ trễ trung bình (giây) | Đạt điều kiện |
+|---|---|---|---|---|---|
+| **Báo ngay** | **38** | 8 | 24,0 | 0,5 | Có |
+| 2 trong 3 dòng gần nhất | 30 | 6 | 18,0 | 1,4 | Không |
+| 2 dòng liên tiếp | 29 | 7 | 21,0 | 1,5 | Không |
+| 3 trong 5 dòng gần nhất | 16 | 9 | 27,0 | 1,8 | Không |
+
+Đợt báo nhầm là các dòng cảnh báo liền nhau mà không có dòng nào là lỗi. Độ trễ chỉ tính trên các đợt bắt được.
+
+Các quy tắc xác nhận **không cải thiện** được kết quả, nên vẫn giữ cách báo ngay. Nhiều đợt lỗi chỉ dài 1–2 dòng (khoảng 1–2 giây), nên khi quy tắc kịp xác nhận thì lỗi thường đã hết. Trên tập test, báo ngay bắt được 39/51 đợt lỗi, có 8 đợt báo nhầm (19,2 đợt mỗi giờ) và độ trễ trung bình 0,3 giây. Số đợt mỗi giờ chỉ là ước lượng thô vì mỗi tập chỉ dài 20–25 phút, và tập test đã được dùng ở bước 5 nên đây không phải là lần kiểm tra độc lập.
+
 ### Hạn chế
 
-- **Báo nhầm còn nhiều:** 59 trong 120 cảnh báo của Random Forest trên tập test là sai, nên chưa phù hợp để dùng trong thực tế.
+- **Báo nhầm còn nhiều:** 59 trong 120 dòng cảnh báo của Random Forest trên tập test là sai, nên chưa phù hợp để dùng trong thực tế.
 - **Kết quả phụ thuộc phiên chạy:** khi học trên phiên 1 và test trên phiên 2, F1 của Random Forest chỉ còn 0,447.
+- F1 trung bình qua 5 lượt chia theo thời gian chỉ 0,311, nên kết quả dao động nhiều theo thời điểm.
 - **Dữ liệu ít:** chỉ có một robot, ghi trong một ngày, và tập test chỉ có 98 dòng lỗi.
 - **Chỉ phát hiện, chưa dự báo:** mô hình nhận biết lỗi tại thời điểm đang xét, không cảnh báo trước khi lỗi xảy ra.
 - **Vai trò của nhiệt độ chưa rõ:** bộ có nhiệt độ cho F1 validation cao hơn (0,684 so với 0,592), nhưng xáo trộn nhóm nhiệt độ lại gần như không làm F1 giảm.
@@ -94,6 +110,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe src\05_danh_gia.py
 .\.venv\Scripts\python.exe src\06_tinh_chinh.py
 .\.venv\Scripts\python.exe src\07_tach_loi.py
+.\.venv\Scripts\python.exe src\08_giam_bao_nham.py
 ```
 
 Muốn vẽ lại hình của bước 5 mà không chấm lại test, thêm `--chi-ve` vào cuối lệnh.
@@ -109,6 +126,7 @@ Bước 6 mất khoảng 9 phút. Muốn chỉ chạy lại phần kiểm tra nh
 | 5. Đánh giá | `src/05_danh_gia.py` | `results/05_*.csv`, `images/05_*.png` | Xong |
 | 6. Tinh chỉnh (bổ sung) | `src/06_tinh_chinh.py` | `results/06_*.csv` | Xong |
 | 7. Tách hai loại lỗi (bổ sung) | `src/07_tach_loi.py` | `results/07_*.csv` | Xong |
+| 8. Giảm báo nhầm (bổ sung) | `src/08_giam_bao_nham.py` | `results/08_*.csv` | Xong |
 
 ## Cấu trúc thư mục
 
