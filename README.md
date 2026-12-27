@@ -28,6 +28,20 @@ Một đợt lỗi gồm các dòng lỗi liền nhau, và được tính là b�
 
 ![Độ quan trọng của đặc trưng](images/05_4_do_quan_trong_dac_trung.png)
 
+### Phân tích bổ sung: tinh chỉnh mô hình
+
+Bước 6 thử 12 phương án Random Forest và 16 phương án boosting (`HistGradientBoostingClassifier`), chấm bằng cross-validation 5 lượt theo thời gian trên 80% dữ liệu đầu. Tập test không được dùng ở bước này.
+
+| Phương án | F1 trung bình | AP trung bình | Số lượt có F1 cao hơn mô hình hiện tại |
+|---|---|---|---|
+| Random Forest hiện tại (có nhiệt độ) | 0,311 | **0,434** | – |
+| Random Forest tốt nhất (không nhiệt độ) | 0,366 | 0,407 | 3/5 |
+| Boosting tốt nhất (không nhiệt độ) | **0,402** | 0,409 | 3/5 |
+
+AP (average precision) đo khả năng xếp dòng lỗi lên trên dòng bình thường, không phụ thuộc ngưỡng. Điểm của Random Forest là trung bình 5 seed. Các điểm này không so trực tiếp được với kết quả trên tập test, vì dữ liệu học và dữ liệu chấm khác nhau.
+
+Boosting có F1 trung bình cao hơn 0,091, nhưng mức chênh dao động mạnh giữa các lượt (độ lệch chuẩn 0,179) và AP lại thấp hơn. Vì chưa có phương án nào tốt hơn rõ ràng, Random Forest ở bước 5 vẫn là kết quả chính.
+
 ### Hạn chế
 
 - **Báo nhầm còn nhiều:** 59 trong 120 cảnh báo của Random Forest trên tập test là sai, nên chưa phù hợp để dùng trong thực tế.
@@ -63,9 +77,12 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe src\03_dac_trung.py
 .\.venv\Scripts\python.exe src\04_huan_luyen.py
 .\.venv\Scripts\python.exe src\05_danh_gia.py
+.\.venv\Scripts\python.exe src\06_tinh_chinh.py
 ```
 
 Muốn vẽ lại hình của bước 5 mà không chấm lại test, thêm `--chi-ve` vào cuối lệnh.
+
+Bước 6 mất khoảng 9 phút. Muốn chỉ chạy lại phần kiểm tra nhiều seed (khoảng 2 phút) từ các bảng đã lưu, thêm `--do-ben` vào cuối lệnh.
 
 | Bước | File | Kết quả | Trạng thái |
 |---|---|---|---|
@@ -74,6 +91,7 @@ Muốn vẽ lại hình của bước 5 mà không chấm lại test, thêm `--c
 | 3. Tạo đặc trưng | `src/03_dac_trung.py` | `data/processed/dac_trung_co_nhiet_do.csv`, `data/processed/dac_trung_khong_nhiet_do.csv`, `results/03_danh_sach_dac_trung.csv` | Xong |
 | 4. Huấn luyện mô hình | `src/04_huan_luyen.py` | `results/04_chia_tap.csv`, `results/04_so_sanh_mo_hinh.csv` | Xong |
 | 5. Đánh giá | `src/05_danh_gia.py` | `results/05_*.csv`, `images/05_*.png` | Xong |
+| 6. Tinh chỉnh (bổ sung) | `src/06_tinh_chinh.py` | `results/06_*.csv` | Xong |
 
 ## Cấu trúc thư mục
 
