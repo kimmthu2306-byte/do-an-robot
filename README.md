@@ -131,6 +131,16 @@ Bước 6 mất khoảng 5–10 phút tùy máy. Muốn chỉ chạy lại phầ
 | 7. Tách hai loại lỗi (bổ sung) | `src/07_tach_loi.py` | `results/07_*.csv` | Xong |
 | 8. Giảm báo nhầm (bổ sung) | `src/08_giam_bao_nham.py` | `results/08_*.csv` | Xong |
 
+## Ứng dụng phát lại
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+Ứng dụng phát lại tập test theo thời gian: dòng điện và tốc độ các khớp, điểm lỗi, ngưỡng, cảnh báo so với lỗi thật. **Đây là phát lại dữ liệu UR3 công khai, không phải robot đang chạy.**
+
+Ứng dụng dùng mô hình Random Forest của bước 5 và báo ngay khi điểm lỗi đạt ngưỡng. Mô hình được lưu trong `models/`; mỗi lần khởi động, ứng dụng kiểm tra F1 trên tập test vẫn là 0,560. Nếu chưa có file mô hình hoặc phiên bản scikit-learn khác, ứng dụng tự huấn luyện lại như bước 4. Ở ngưỡng 0,28, phát hết tập test cho 39/51 đợt lỗi bắt được và 8 đợt báo nhầm, giống bước 8. Các ngưỡng khác chỉ để minh họa.
+
 ## Cấu trúc thư mục
 
 ```
@@ -139,4 +149,6 @@ data/processed/   dữ liệu đã làm sạch
 src/              code, mỗi bước một file
 images/           biểu đồ
 results/          bảng kết quả
+models/           mô hình đã lưu cho ứng dụng
+app.py            ứng dụng phát lại tập test
 ```
