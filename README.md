@@ -2,6 +2,42 @@
 
 Đồ án so sánh Logistic Regression và Random Forest trong việc phát hiện lỗi của cánh tay robot UR3 từ dữ liệu cảm biến (dòng điện, nhiệt độ, tốc độ khớp).
 
+## Kết quả chính
+
+Dữ liệu sạch có 7.355 dòng, trong đó 518 dòng lỗi (7,04%), gồm hai loại: dừng bảo vệ và mất kẹp. Dữ liệu được chia theo thời gian: 4.707 dòng để học, 1.177 dòng validation để chọn bộ đặc trưng và ngưỡng, 1.471 dòng cuối để test.
+
+Kết quả trên tập test (98 dòng lỗi, 51 đợt lỗi), tính cho lớp lỗi:
+
+| Mô hình | F1 | Khoảng 95% của F1 | Precision | Recall | Đợt lỗi bắt được |
+|---|---|---|---|---|---|
+| **Random Forest** (ngưỡng 0,28) | **0,560** | 0,485–0,629 | 0,508 | 0,622 | 39/51 |
+| Logistic Regression (ngưỡng 0,69) | 0,220 | 0,157–0,283 | 0,159 | 0,357 | 24/51 |
+| Luôn đoán bình thường | 0 | – | 0 | 0 | 0/51 |
+
+Một đợt lỗi gồm các dòng lỗi liền nhau, và được tính là bắt được khi có ít nhất một dòng cảnh báo đúng trong đợt.
+
+![So sánh hai mô hình trên tập test](images/05_2_so_sanh_mo_hinh_test.png)
+
+![Ma trận nhầm lẫn trên tập test](images/05_1_ma_tran_nham_lan.png)
+
+### Kết luận
+
+- Random Forest tốt hơn Logistic Regression ở mọi chỉ số trong bảng trên.
+- Random Forest nhận ra dừng bảo vệ (recall 0,696, 48/69 dòng) tốt hơn mất kẹp (recall 0,448, 13/29 dòng).
+- Mô hình dựa nhiều nhất vào dòng điện và tốc độ của các khớp. Khi xáo trộn cả nhóm trên validation, F1 giảm lần lượt 0,511 và 0,349; với nhóm nhiệt độ, F1 gần như không đổi.
+
+![Độ quan trọng của đặc trưng](images/05_4_do_quan_trong_dac_trung.png)
+
+### Hạn chế
+
+- **Báo nhầm còn nhiều:** 59 trong 120 cảnh báo của Random Forest trên tập test là sai, nên chưa phù hợp để dùng trong thực tế.
+- **Kết quả phụ thuộc phiên chạy:** khi học trên phiên 1 và test trên phiên 2, F1 của Random Forest chỉ còn 0,447.
+- **Dữ liệu ít:** chỉ có một robot, ghi trong một ngày, và tập test chỉ có 98 dòng lỗi.
+- **Chỉ phát hiện, chưa dự báo:** mô hình nhận biết lỗi tại thời điểm đang xét, không cảnh báo trước khi lỗi xảy ra.
+- **Vai trò của nhiệt độ chưa rõ:** bộ có nhiệt độ cho F1 validation cao hơn (0,684 so với 0,592), nhưng xáo trộn nhóm nhiệt độ lại gần như không làm F1 giảm.
+
+Số liệu đầy đủ nằm trong thư mục `results/`.
+
 ## Nguồn dữ liệu
 
 Bộ dữ liệu **UR3 CobotOps**, UCI Machine Learning Repository, giấy phép CC BY 4.0.
