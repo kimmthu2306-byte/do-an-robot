@@ -183,9 +183,11 @@ Các cột bắt buộc: `Timestamp`, `Current_J0`–`Current_J5`, `Speed_J0`–
 
 Dữ liệu được làm sạch và tạo đặc trưng như bước 1 và bước 3. File mẫu cho 39/51 đợt lỗi bắt được và 8 đợt báo nhầm, giống bước 8. Nếu công cụ báo chưa có mô hình, hãy mở `app.py` một lần để tạo.
 
+Chế độ **So sánh hai lần chạy** nhận hai file và đặt cạnh nhau thời lượng, số đợt cảnh báo, số đợt mỗi giờ và phân bố dòng điện từng khớp. Công cụ báo rõ nếu hai file khác nhịp ghi hoặc thời lượng chênh quá 20%. Chỉ so sánh được khi hai lần chạy cùng một bài thử, và công cụ không kết luận robot tốt lên hay xấu đi. Hai file mẫu "Lần chạy A" và "Lần chạy B" là nửa đầu và nửa sau của tập test, không phải dữ liệu trước và sau sửa chữa.
+
 Hạn chế của công cụ:
 
-- Chưa so sánh được trước và sau sửa chữa: mỗi lần chỉ phân tích một file.
+- Chưa kiểm chứng việc so sánh trước và sau sửa chữa, vì chưa có dữ liệu thật của hai lần chạy cùng một bài thử.
 - Chưa thử trên robot khác: mô hình chỉ học và kiểm tra trên dữ liệu của một robot UR3.
 
 ## Cấu trúc thư mục

@@ -3,7 +3,8 @@
 Chạy: .\\.venv\\Scripts\\python.exe -m streamlit run kiem_tra_robot.py
 
 Tải một file dữ liệu có cột như UR3 CobotOps, xem các đợt cảnh báo, tín hiệu và sơ đồ
-khớp của từng đợt, rồi tải phiếu kiểm tra PDF. Dùng mô hình đã lưu của app.py, ngưỡng 0,28 và cách "Báo ngay". Làm sạch như
+khớp của từng đợt, rồi tải phiếu kiểm tra PDF. Chế độ "So sánh hai lần chạy" đặt số liệu
+của hai file cạnh nhau, không kết luận robot tốt lên hay xấu đi. Dùng mô hình đã lưu của app.py, ngưỡng 0,28 và cách "Báo ngay". Làm sạch như
 bước 1, tạo đặc trưng bằng chính hàm của bước 3, đếm đợt bằng chính hàm của bước 8.
 Công cụ không ghi gì ra đĩa.
 """
@@ -55,6 +56,18 @@ DAI_LUONG = {"Current": "Dòng điện", "Speed": "Tốc độ"}
 KHONG_KHOP_NAO = ("Không khớp nào vượt mức riêng lẻ, mô hình cảnh báo dựa trên nhiều tín hiệu "
                   "kết hợp")
 LUU_Y_KHOP = "Khớp đổi màu không có nghĩa là khớp hỏng."
+
+# Chế độ so sánh hai lần chạy
+MOT_FILE, HAI_FILE = "Một file", "So sánh hai lần chạy"
+NHAC_TAI_LEN = "Không tải dữ liệu nội bộ của công ty hoặc khách hàng lên bản web công khai"
+LUU_Y_SO_SANH = "Chỉ so sánh được khi hai lần chạy cùng một bài thử"
+LUU_Y_MAU = ("Hai file mẫu là nửa đầu và nửa sau của tập test, "
+             "không phải dữ liệu trước và sau sửa chữa.")
+LAN_CHAY = ["Lần chạy A", "Lần chạy B"]
+MAU_LAN = ["#257de0", "#f47230"]
+CHENH_NHIP = 0.10       # hai nhịp ghi lệch nhau hơn 10% thì coi là khác nhịp
+CHENH_THOI_LUONG = 0.20
+SO_COT = 30             # số khoảng chia khi vẽ phân bố dòng điện
 
 
 class LoiFile(ValueError):
@@ -189,7 +202,7 @@ def nap_mo_hinh():
     return luu
 
 
-@st.cache_data(max_entries=3, show_spinner="Đang phân tích file...")
+@st.cache_data(max_entries=5, show_spinner="Đang phân tích file...")
 def phan_tich(ten, noi_dung):
     """Từ file thô đến bảng kết quả từng dòng và danh sách đợt cảnh báo."""
     df, co_nhan, tom_tat = lam_sach(doc_file(ten, noi_dung))
@@ -388,6 +401,86 @@ def tao_phieu(ten_file, tu, den, dot, nhip, luc_lap):
     return ra.getvalue()
 
 
+@st.cache_data
+def hai_file_mau():
+    """Chia file mẫu làm hai nửa theo thời gian, không cắt giữa một đợt lỗi."""
+    mau = pd.read_csv(io.BytesIO(file_mau()))
+    sach, _, _ = lam_sach(mau.copy())
+    giua = buoc8().buoc4.diem_cat(sach["Loi"].to_numpy(), len(sach) // 2)
+    nua_dau = mau["Num"] < sach["Num"].iloc[giua]
+    return [m.to_csv(index=False).encode("utf-8") for m in (mau[nua_dau], mau[~nua_dau])]
+
+
+# ------------------------------------------------------------------ So sánh hai lần chạy
+def tom_tat_lan_chay(df, dot):
+    """Nhịp ghi, thời lượng (không tính chỗ ngắt) và số đợt cảnh báo mỗi giờ."""
+    khoang = df["Timestamp"].diff().dt.total_seconds().dropna()
+    nhip = float(khoang.median()) if len(khoang) else np.nan
+    # File ghi thưa hơn 5 giây mỗi dòng thì khoảng nào cũng "ngắt", nên tính cả khoảng
+    nguong = buoc8().NGUONG_NGAT_GIAY
+    giay = float(khoang.sum() if nhip > nguong else khoang[khoang <= nguong].sum())
+    return {"nhip": nhip, "giay": giay, "so_dot": len(dot),
+            "moi_gio": len(dot) / (giay / 3600) if giay > 0 else np.nan}
+
+
+def canh_bao_so_sanh(a, b):
+    """Các lý do khiến hai lần chạy khó so sánh: khác nhịp ghi, thời lượng chênh nhiều."""
+    ra = []
+    nho, lon = sorted([a["nhip"], b["nhip"]])
+    if not (nho > 0 and lon / nho <= 1 + CHENH_NHIP):  # gồm cả nhịp bằng 0 hoặc không có
+        ra.append(f"Hai file khác nhịp ghi: A {ten_nhip(a['nhip'])}, B {ten_nhip(b['nhip'])}.")
+    ngan, dai = sorted([a["giay"], b["giay"]])
+    if dai > 0 and (dai - ngan) / dai > CHENH_THOI_LUONG:
+        ra.append(f"Thời lượng chênh {so_viet(100 * (dai - ngan) / dai, 0)}% so với lần chạy dài "
+                  f"hơn: A {thoi_luong(a['giay'])}, B {thoi_luong(b['giay'])}.")
+    return ra
+
+
+def so_viet(v, le):
+    return "không rõ" if np.isnan(v) else f"{v:.{le}f}".replace(".", ",")
+
+
+def ten_nhip(nhip):
+    return "không xác định" if np.isnan(nhip) else f"khoảng {so_viet(nhip, 3)} giây mỗi dòng"
+
+
+def thoi_luong(giay):
+    giay = round(giay)
+    gio = f"{giay // 3600} giờ " if giay >= 3600 else ""
+    return f"{gio}{giay % 3600 // 60} phút {giay % 60:02d} giây"
+
+
+def phan_bo(hai_bang, khop):
+    """Tỉ lệ % số dòng trong từng khoảng dòng điện; hai lần chạy dùng chung khoảng chia."""
+    gia_tri = [df[f"Current_{khop}"].to_numpy() for df in hai_bang]
+    moc = np.histogram_bin_edges(np.concatenate(gia_tri), bins=SO_COT)
+    return pd.concat([pd.DataFrame({
+        "Tu": moc[:-1], "Den": moc[1:], "Lần chạy": ten,
+        "Phần trăm": 100 * np.histogram(v, bins=moc)[0] / len(v)})
+        for ten, v in zip(LAN_CHAY, gia_tri)])
+
+
+def ve_phan_bo(hai_bang):
+    mau = alt.Scale(domain=LAN_CHAY, range=MAU_LAN)
+    for hang in (KHOP[:3], KHOP[3:]):
+        for o, k in zip(st.columns(3), hang):
+            bang = phan_bo(hai_bang, k)
+            goc = alt.Chart(bang).encode(
+                x=alt.X("Tu:Q", title="Dòng điện", scale=alt.Scale(nice=False, zero=False)),
+                color=alt.Color("Lần chạy:N", scale=mau,
+                                legend=alt.Legend(orient="top", title=None, symbolOpacity=1)))
+            # Nền mờ và đường viền, để phần chồng nhau của hai lần chạy vẫn thấy được
+            nen = goc.mark_rect(opacity=0.25).encode(
+                x2="Den:Q", y=alt.Y("Phần trăm:Q", title="% số dòng"), y2=alt.datum(0),
+                tooltip=["Lần chạy:N", alt.Tooltip("Tu:Q", title="Từ", format=".3f"),
+                         alt.Tooltip("Den:Q", title="Đến", format=".3f"),
+                         alt.Tooltip("Phần trăm:Q", format=".1f")])
+            vien = goc.mark_line(interpolate="step-after", strokeWidth=2).encode(y="Phần trăm:Q")
+            o.markdown(f"**Khớp {k}**")
+            o.altair_chart((nen + vien).properties(height=250).configure_axis(
+                gridColor="#e7e7e7").configure_axisX(grid=False), width="stretch")
+
+
 # ------------------------------------------------------------------ Biểu đồ
 def truc_x(tu, den, tieu_de=None):
     """Trục giờ UTC với các vạch tròn; tieu_de=None thì ẩn nhãn (dùng chung trục dưới)."""
@@ -510,13 +603,90 @@ def doi_dot(buoc):
     st.session_state.dot += buoc
 
 
+def chon_hai_mau():
+    st.session_state.nguon_hai = "mau"
+
+
+def chon_hai_tai_len():
+    st.session_state.nguon_hai = "tai_len"
+
+
+def chon_hai_file():
+    """Thanh bên của chế độ so sánh. Trả về ([(tên, nội dung) hoặc None] * 2, có phải mẫu)."""
+    with st.sidebar:
+        st.header("Dữ liệu")
+        tai_len = [st.file_uploader(f"{ten} (CSV hoặc .xlsx)", type=["csv", "xlsx"],
+                                    on_change=chon_hai_tai_len, key=f"tai_len_{ten[-1]}")
+                   for ten in LAN_CHAY]
+        st.caption(NHAC_TAI_LEN)
+        st.button("Dùng hai file mẫu", on_click=chon_hai_mau, width="stretch")
+        st.caption(LUU_Y_MAU)
+    if st.session_state.get("nguon_hai") == "mau":
+        return list(zip(LAN_CHAY, hai_file_mau())), True
+    return [(f.name, f.getvalue()) if f is not None else None for f in tai_len], False
+
+
+def trang_so_sanh():
+    st.warning(f"**{LUU_Y_SO_SANH}.** Công cụ chỉ đặt số liệu cạnh nhau, "
+               "không kết luận robot tốt lên hay xấu đi.")
+    cac_file, la_mau = chon_hai_file()
+    if None in cac_file:
+        st.info("Tải đủ hai file, hoặc bấm **Dùng hai file mẫu** ở thanh bên trái để bắt đầu.")
+        st.stop()
+    if la_mau:
+        st.info(f"**{LUU_Y_MAU}**")
+    ket_qua = []
+    for ten, file in zip(LAN_CHAY, cac_file):
+        try:
+            ket_qua.append(phan_tich(*file))
+        except LoiFile as loi:
+            st.error(f"**{ten}: không dùng được file {file[0]}.** {loi}")
+    if len(ket_qua) < 2:
+        st.stop()
+    hai_bang = [k[0] for k in ket_qua]
+    hai_tom_tat = [tom_tat_lan_chay(k[0], k[1]) for k in ket_qua]
+
+    for ly_do in canh_bao_so_sanh(*hai_tom_tat):
+        st.error(f"**KHÓ SO SÁNH.** {ly_do}")
+    for ten, df in zip(LAN_CHAY, hai_bang):
+        nhip = kiem_tra_nhip(df["Timestamp"])
+        if nhip:
+            st.error(f"**{ten}: KẾT QUẢ KHÔNG ĐÁNG TIN.** {nhip}")
+
+    st.subheader("Số liệu cạnh nhau")
+    for o, ten, file, k, t in zip(st.columns(2, border=True), LAN_CHAY, cac_file, ket_qua,
+                                  hai_tom_tat):
+        o.markdown(f"**{ten}**")
+        df, tom_tat = k[0], k[3]
+        o.caption(("" if la_mau else f"{file[0]}: ") + f"{df['Lúc'].iloc[0]} đến "
+                  f"{df['Lúc'].iloc[-1]}, {tom_tat['sach']} dòng, "
+                  f"nhịp ghi {ten_nhip(t['nhip'])}")
+        o.metric("Thời lượng", thoi_luong(t["giay"]))
+        o.metric("Số đợt cảnh báo", t["so_dot"])
+        o.metric("Số đợt cảnh báo mỗi giờ", so_viet(t["moi_gio"], 1))
+    st.caption("Thời lượng không tính các chỗ ngắt hơn 5 giây. Số đợt mỗi giờ được quy đổi từ thời "
+               "lượng thật, nên với lần chạy ngắn chỉ là ước lượng thô.")
+
+    st.subheader("Phân bố dòng điện từng khớp")
+    st.caption("Trục đứng là phần trăm số dòng của mỗi lần chạy, nên so được cả khi số dòng khác "
+               "nhau. Mỗi khớp có thang đo riêng. Phân bố khác nhau có thể chỉ do bài thử khác nhau.")
+    ve_phan_bo(hai_bang)
+    with st.expander("Bảng số liệu dòng điện từng khớp"):
+        bang = pd.DataFrame([
+            {"Khớp": k, **{f"{ten[-1]}: {nhan}": float(df[f"Current_{k}"].quantile(q))
+                           for nhan, q in [("mốc 5%", 0.05), ("trung vị", 0.5), ("mốc 95%", 0.95)]
+                           for ten, df in zip(LAN_CHAY, hai_bang)}} for k in KHOP])
+        st.dataframe(bang.round(3), hide_index=True, column_config={
+            c: st.column_config.NumberColumn(format="%.3f") for c in bang.columns[1:]})
+
+
 def chon_du_lieu():
     """Thanh bên: tải file hoặc dùng file mẫu. Trả về (tên, nội dung) hoặc None."""
     with st.sidebar:
         st.header("Dữ liệu")
         tai_len = st.file_uploader("Tải file CSV hoặc Excel (.xlsx)", type=["csv", "xlsx"],
                                    on_change=chon_tai_len, key="tai_len")
-        st.caption("Không tải dữ liệu nội bộ của công ty hoặc khách hàng lên bản web công khai")
+        st.caption(NHAC_TAI_LEN)
         st.button("Dùng file mẫu (tập test)", on_click=chon_mau, width="stretch")
         if st.session_state.get("nguon") == "mau":
             st.download_button("Tải file mẫu về", file_mau(), "file_mau_tap_test.csv",
@@ -546,6 +716,9 @@ def main():
         st.error("Chưa có mô hình phù hợp trong models/. Hãy mở app.py một lần để tạo mô hình: "
                  "`.\\.venv\\Scripts\\python.exe -m streamlit run app.py`")
         st.stop()
+    if st.sidebar.radio("Chế độ", [MOT_FILE, HAI_FILE], key="che_do") == HAI_FILE:
+        trang_so_sanh()
+        return
     file = chon_du_lieu()
     if file is None:
         st.info("Tải file dữ liệu hoặc bấm **Dùng file mẫu** ở thanh bên trái để bắt đầu.")
