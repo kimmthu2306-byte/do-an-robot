@@ -91,6 +91,27 @@ Bước 9 giữ Random Forest và bộ đặc trưng của bước 5, lần lư�
 
 AP tăng ở mọi mức nhưng chậm dần: từ 80% lên 100% chỉ thêm 0,012 (khoảng 95%: 0,001–0,026). Kết quả gợi ý rằng thêm dữ liệu cùng loại có thể còn giúp ích ít nhiều, nhưng cần kiểm chứng trên dữ liệu mới. Validation chỉ có 43 đợt lỗi nên khoảng 95% khá rộng. Các mức lớn hơn cũng có thêm dữ liệu cũ hơn, gồm cả phiên 1, nên không tách được phần tăng là do nhiều dữ liệu hơn hay do dữ liệu đa dạng hơn.
 
+### Phân tích bổ sung: so sánh với TabPFN
+
+Bước 10 so sánh Random Forest với TabPFN v2 (Prior Labs), một mô hình học sẵn cho dữ liệu dạng bảng, trên 5 lượt chia và cách chọn ngưỡng của bước 6. Quy tắc đặt trước khi chạy: chỉ coi là tốt hơn nếu AP cao hơn Random Forest hiện tại ở ít nhất 4/5 lượt. Tập test không được dùng.
+
+Điều kiện chạy TabPFN v2: **chạy trên CPU**, **tham số mặc định**, một lần chạy, chặn kết nối mạng nên dữ liệu không ra khỏi máy. **Dữ liệu học vượt mức khuyến nghị** 1.000 dòng khi chạy bằng CPU ở 4/5 lượt (1.961–4.903 dòng; lượt 1 có 981 dòng).
+
+| Phương án | AP trung bình | F1 trung bình | Số lượt AP cao hơn | Theo quy tắc 4/5 lượt | Thời gian |
+|---|---|---|---|---|---|
+| Random Forest hiện tại | 0,434 | 0,362 | – | Mốc so sánh | 5,3 giây |
+| Random Forest tách hai loại lỗi | **0,471** | **0,414** | 4/5 | Đạt | 8,7 giây |
+| TabPFN v2 | 0,408 | 0,386 | 3/5 | Không đạt | 6.558 giây |
+| Trung bình điểm Random Forest và TabPFN | 0,438 | 0,397 | 4/5 | Đạt, nhưng mức tăng không đáng kể | 6.564 giây |
+
+Điểm của Random Forest là trung bình 5 seed. Thời gian là tổng thời gian học và chấm của một lần chạy, chỉ để tham khảo vì máy có làm việc khác trong lúc chạy TabPFN.
+
+- **TabPFN v2 không tốt hơn** Random Forest hiện tại theo quy tắc: AP cao hơn ở 3 lượt nhưng thấp hơn nhiều ở lượt 3 (0,235 so với 0,421).
+- **Trung bình Random Forest và TabPFN đạt quy tắc nhưng mức tăng không đáng kể:** AP chỉ tăng 0,003, trong khi mức chênh dao động 0,064 giữa các lượt (độ lệch chuẩn), và thời gian chạy lâu hơn khoảng 1.200 lần.
+- **Tách hai loại lỗi** vẫn có điểm cao nhất, khớp với bước 7. Đây là cùng 5 lượt chia nên không phải là bằng chứng độc lập.
+
+Kết quả chính vẫn là mô hình ở bước 5. Kết quả này chỉ nói về TabPFN v2 trong điều kiện trên, không phải về các phiên bản khác.
+
 ### Hạn chế
 
 - **Báo nhầm còn nhiều:** 59 trong 120 dòng cảnh báo của Random Forest trên tập test là sai, nên chưa phù hợp để dùng trong thực tế.
@@ -137,6 +158,15 @@ Muốn vẽ lại hình của bước 5 mà không chấm lại test, thêm `--c
 
 Bước 6 mất khoảng 5–10 phút tùy máy. Muốn chỉ chạy lại phần kiểm tra nhiều seed (khoảng 2 phút) từ các bảng đã lưu, thêm `--do-ben` vào cuối lệnh.
 
+Bước 10 cần môi trường riêng trong `.tabpfn/` (không đưa lên GitHub) và mất gần 2 tiếng trên CPU. Trọng số TabPFN v2 (29 MB) theo giấy phép của Prior Labs. Lệnh có `--tai-mo-hinh` chỉ chạy một lần và cần mạng; lệnh cuối chặn mọi kết nối mạng.
+
+```powershell
+py -3.13 -m venv .tabpfn\venv
+.\.tabpfn\venv\Scripts\python.exe -m pip install tabpfn==10.5.0 torch==2.16.0 scikit-learn==1.9.0 pandas==2.3.1 numpy==2.2.5
+.\.tabpfn\venv\Scripts\python.exe src\10_tabpfn.py --tai-mo-hinh
+.\.tabpfn\venv\Scripts\python.exe src\10_tabpfn.py
+```
+
 | Bước | File | Kết quả | Trạng thái |
 |---|---|---|---|
 | 1. Làm sạch dữ liệu | `src/01_lam_sach.py` | `data/processed/du_lieu_sach.csv`, `results/01_tom_tat_lam_sach.csv` | Xong |
@@ -148,6 +178,7 @@ Bước 6 mất khoảng 5–10 phút tùy máy. Muốn chỉ chạy lại phầ
 | 7. Tách hai loại lỗi (bổ sung) | `src/07_tach_loi.py` | `results/07_*.csv` | Xong |
 | 8. Giảm báo nhầm (bổ sung) | `src/08_giam_bao_nham.py` | `results/08_*.csv` | Xong |
 | 9. Đường cong học (bổ sung) | `src/09_duong_cong_hoc.py` | `results/09_*.csv`, `images/09_duong_cong_hoc.png` | Xong |
+| 10. So sánh với TabPFN (bổ sung) | `src/10_tabpfn.py` | `results/10_*.csv` | Xong |
 
 ## Hai ứng dụng
 
@@ -163,7 +194,7 @@ Cả hai đều dùng mô hình Random Forest của bước 5, ngưỡng mặc �
 
 Mô hình được lưu trong `models/`; mỗi lần khởi động, ứng dụng kiểm tra F1 trên tập test vẫn là 0,560. Nếu chưa có file mô hình hoặc phiên bản scikit-learn khác, ứng dụng tự huấn luyện lại như bước 4. Ở ngưỡng 0,28, phát hết tập test cho 39/51 đợt lỗi bắt được và 8 đợt báo nhầm, giống bước 8. Các ngưỡng khác chỉ để minh họa.
 
-### Công cụ hỗ trợ kiểm tra robot sau sửa chữa (bản thử nghiệm)
+### Kiểm tra robot sau sửa chữa (bản thử nghiệm)
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run kiem_tra_robot.py
@@ -200,5 +231,5 @@ images/           biểu đồ
 results/          bảng kết quả
 models/           mô hình đã lưu cho hai ứng dụng
 app.py            ứng dụng phát lại tập test
-kiem_tra_robot.py công cụ hỗ trợ kiểm tra robot sau sửa chữa
+kiem_tra_robot.py công cụ kiểm tra robot sau sửa chữa (bản thử nghiệm)
 ```

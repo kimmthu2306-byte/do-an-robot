@@ -1,0 +1,5 @@
+﻿Phương án,AP trung bình,F1 trung bình,Precision trung bình,Recall trung bình,Chênh AP so với hiện tại,Độ lệch chuẩn của chênh giữa các lượt,Số lượt AP cao hơn,Số lượt F1 cao hơn,Theo quy tắc 4/5 lượt,Thời gian một lần chạy 6 phần (giây),Vai trò
+Random Forest hiện tại,0.4344,0.3622,0.3609,0.6518,0.0,0.0,0,0,Mốc so sánh,5.2789,Phân tích bổ sung
+Random Forest tách hai loại lỗi,0.4714,0.414,0.3636,0.7174,0.037,0.0473,4,5,Tốt hơn,8.6771,Phân tích bổ sung
+TabPFN v2,0.4083,0.3862,0.3202,0.7537,-0.0261,0.1026,3,4,Chưa tốt hơn,6558.2445,Phân tích bổ sung
+Trung bình Random Forest và TabPFN,0.4375,0.3968,0.3336,0.7548,0.0031,0.0642,4,5,Tốt hơn,6563.5234,Phân tích bổ sung
